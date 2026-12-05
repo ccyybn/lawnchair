@@ -22,9 +22,6 @@ import android.view.SurfaceView
 import android.view.View
 import android.view.ViewTreeObserver.OnGlobalLayoutListener
 import androidx.core.graphics.createBitmap
-import androidx.dynamicanimation.animation.DynamicAnimation
-import androidx.dynamicanimation.animation.SpringAnimation
-import androidx.dynamicanimation.animation.SpringForce
 import app.lawnchair.LawnchairLauncher
 import app.lawnchair.launcher
 import com.android.app.animation.Interpolators
@@ -57,7 +54,6 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
 
     private val mLauncher: LawnchairLauncher = context!!.launcher
     private val mIconPosition = RectF()
-    private val mDeviceProfile = mLauncher.deviceProfile
 
     private val mIconBounds: Rect = Rect()
     private val mRemoveViewRunnable = Runnable { this.removeViewFromParent() }
@@ -134,8 +130,6 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
         val launcherAnimator = AnimatorSet()
         val endListener: Runnable?
 
-        val scales = floatArrayOf(mDeviceProfile.workspaceContentScale, 1f)
-
         mLauncher.pauseExpensiveViewUpdates()
 
         val viewsToAnimate: MutableList<View?> = ArrayList<View?>()
@@ -147,11 +141,12 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
 
         viewsToAnimate.forEach(
             Consumer { view: View? ->
-                val scaleAnim =
-                    ObjectAnimator.ofFloat<View?>(view, LauncherAnimUtils.SCALE_PROPERTY, *scales)
-                        .setDuration(CONTENT_SCALE_DURATION.toLong() * 3)
-                scaleAnim.interpolator = Interpolators.DECELERATE_1_5
-                launcherAnimator.play(scaleAnim)
+                // Lawnchair: don't animate the home content scale during the app close. The
+                // 0.97 -> 1 scale used to keep running for about a second after the window
+                // had landed on its icon, which looked like the desktop slowly zooming in.
+                if (view != null) {
+                    LauncherAnimUtils.SCALE_PROPERTY.set(view, 1f)
+                }
             },
         )
 
@@ -297,7 +292,6 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
                 if (mIcon == null) return@post
                 drawIconOnBitmap()
                 drawOnSurface()
-                bouncyIcon()
             }
         }
     }
@@ -324,25 +318,6 @@ class LawnchairFloatingSurfaceView @JvmOverloads constructor(
             }
             setCurrentIconVisible(false)
         }
-    }
-
-    private fun bouncyIcon() {
-        mIcon ?: return
-
-        val (startX, startY) = mIconPosition.left to mIconPosition.top - ((height * 0.2f) / 3)
-
-        listOf(
-            SpringAnimation(mIcon, DynamicAnimation.TRANSLATION_X, 1f).apply {
-                spring = SpringForce(1f).setStiffness(SpringForce.STIFFNESS_LOW)
-                    .setDampingRatio(SpringForce.DAMPING_RATIO_HIGH_BOUNCY)
-                setStartVelocity((mIconPosition.left - startX) * 2)
-            },
-            SpringAnimation(mIcon, DynamicAnimation.TRANSLATION_Y, 1f).apply {
-                spring = SpringForce(1f).setStiffness(SpringForce.STIFFNESS_LOW)
-                    .setDampingRatio(SpringForce.DAMPING_RATIO_HIGH_BOUNCY)
-                setStartVelocity((mIconPosition.top - startY) * 3)
-            },
-        ).forEach { it.start() }
     }
 
     private fun sendIconInfo() {
