@@ -31,12 +31,10 @@ import com.android.launcher3.icons.BaseIconFactory
 import com.android.launcher3.icons.BaseIconFactory.IconOptions
 import com.android.launcher3.icons.BitmapInfo
 import com.android.launcher3.icons.IconProvider
-import com.android.launcher3.pm.UserCache
 import com.android.launcher3.util.CancellableTask
 import com.android.launcher3.util.DisplayController
 import com.android.launcher3.util.DisplayController.DisplayInfoChangeListener
 import com.android.launcher3.util.Executors
-import com.android.launcher3.util.FlagOp
 import com.android.launcher3.util.OverviewReleaseFlags.enableOverviewIconMenu
 import com.android.launcher3.util.Preconditions
 import com.android.launcher3.util.coroutines.DispatcherProvider
@@ -193,9 +191,7 @@ class TaskIconCache(
             if (icon != null) {
                 getBitmapInfo(
                         BitmapDrawable(context.resources, icon),
-                        key.userId,
                         desc.primaryColor,
-                        false, /* isInstantApp */
                     )
                     .newIcon(context)
             } else {
@@ -205,9 +201,7 @@ class TaskIconCache(
                     val bitmapInfo =
                         getBitmapInfo(
                             iconProvider.getIcon(activityInfo),
-                            key.userId,
                             desc.primaryColor,
-                            activityInfo.applicationInfo.isInstantApp,
                         )
                     bitmapInfo.newIcon(context)
                 } else {
@@ -259,12 +253,7 @@ class TaskIconCache(
             return if (index >= 0) {
                 defaultIcons.valueAt(index).newIcon(context)
             } else {
-                val info =
-                    defaultIconBase.withFlags(
-                        UserCache.INSTANCE.get(context)
-                            .getUserInfo(UserHandle.of(userId))
-                            .applyBitmapInfoFlags(FlagOp.NO_OP)
-                    )
+                val info = defaultIconBase
                 defaultIcons.put(userId, info)
                 info.newIcon(context)
             }
@@ -274,19 +263,14 @@ class TaskIconCache(
     @WorkerThread
     private fun getBitmapInfo(
         drawable: Drawable,
-        userId: Int,
         primaryColor: Int,
-        isInstantApp: Boolean,
     ): BitmapInfo {
         iconFactory.use { iconFactory ->
             iconFactory.setWrapperBackgroundColor(primaryColor)
             // User version code O, so that the icon is always wrapped in an adaptive icon container
             return iconFactory.createBadgedIconBitmap(
                 drawable,
-                IconOptions()
-                    .setUser(UserCache.INSTANCE.get(context).getUserInfo(UserHandle.of(userId)))
-                    .setInstantApp(isInstantApp)
-                    .setExtractedColor(0),
+                IconOptions().setExtractedColor(0),
             )
         }
     }

@@ -26,7 +26,9 @@ import com.android.launcher3.dagger.ApplicationContext
 import com.android.launcher3.dagger.LauncherAppSingleton
 import com.android.launcher3.dagger.LauncherComponentProvider.appComponent
 import com.android.launcher3.graphics.ThemeManager
+import com.android.launcher3.icons.BaseIconFactory.IconOptions
 import com.android.launcher3.pm.UserCache
+import com.android.launcher3.util.FlagOp
 import com.android.launcher3.util.UserIconInfo
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -61,6 +63,17 @@ internal constructor(
     override fun getUserInfo(user: UserHandle): UserIconInfo {
         return userCache.getUserInfo(user)
     }
+
+    /**
+     * Lawnchair: never apply profile badges (work / clone / private / instant) to icons.
+     * Removing the flags here also clears any badge flags already persisted in the icon
+     * cache database, so previously cached icons stop showing badges too.
+     */
+    override fun getBitmapFlagOp(options: IconOptions?): FlagOp =
+        FlagOp.NO_OP.removeFlag(
+            BitmapInfo.FLAG_WORK or BitmapInfo.FLAG_INSTANT or
+                BitmapInfo.FLAG_CLONE or BitmapInfo.FLAG_PRIVATE
+        )
 
     override fun getShapePath(drawable: AdaptiveIconDrawable, iconBounds: Rect): Path {
         if (!Flags.enableLauncherIconShapes()) return super.getShapePath(drawable, iconBounds)

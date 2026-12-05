@@ -123,12 +123,5 @@ class LawnchairShortcutActivity : ComponentActivity() {
         const val EXTRA_HANDLER = "app.lawnchair.EXTRA_HANDLER"
         const val EXTRA_RESULT_RECEIVER = "app.lawnchair.EXTRA_RESULT_RECEIVER"
         const val GESTURE_SHORTCUT_ID_PREFIX = "gesture:"
-
-        fun shouldSkipShortcutBadge(context: Context, si: ShortcutInfo): Boolean {
-            val value = context.packageName == si.`package` &&
-                si.id.startsWith(GESTURE_SHORTCUT_ID_PREFIX)
-
-            return value
-        }
     }
 }
