@@ -154,6 +154,8 @@ public class WorkProfileManager extends UserProfileManager
         if (mWorkUtilityView.getParent() == null) {
             mAllApps.addView(mWorkUtilityView);
         }
+        // LC-Note: Hide the "Pause work apps" button in the work tab.
+        mWorkUtilityView.getWorkFAB().setVisibility(View.GONE);
         int currentPage = mAllApps.getCurrentPage();
         if (currentPage != WORK) {
             mWorkUtilityView.animateVisibility(false);
