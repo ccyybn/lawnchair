@@ -47,6 +47,12 @@ import com.android.launcher3.util.SafeCloseable
 import javax.inject.Inject
 import org.xmlpull.v1.XmlPullParser
 
+/**
+ * Bump this value whenever the way launcher icons are rendered changes, so that the icon cache
+ * database regenerates all cached icons.
+ */
+private const val ICON_RENDER_VERSION = 1
+
 @LauncherAppSingleton
 class LawnchairIconProvider @Inject constructor(
     @ApplicationContext private val context: Context,
@@ -237,7 +243,8 @@ class LawnchairIconProvider @Inject constructor(
             "ti=${prefs.themedIcons.get()}," +
             "dti=${prefs.drawerThemedIcons.get()}," +
             "fm=${prefs.forceIconMonochrome.get()}," +
-            "ov=$overrideState"
+            "ov=$overrideState," +
+            "rv=$ICON_RENDER_VERSION"
     }
 
     override fun getThemeDataForPackage(packageName: String?): ThemeData? {
