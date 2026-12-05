@@ -132,8 +132,28 @@ public class UserCache {
 
     @WorkerThread
     private void updateCache() {
-        mUserToSerialMap = mApiWrapper.queryAllUsers();
+        mUserToSerialMap = normalizeUserInfos(mApiWrapper.queryAllUsers());
         mUserToPreInstallAppMap = fetchPreInstallApps();
+    }
+
+    /**
+     * LC-Note: Always report private space profiles as work profiles.
+     * The system only reports the real profile type (TYPE_PRIVATE) once the launcher is
+     * allowed to query it (for example after it becomes the default home app), while the
+     * badge based fallback used before that reports the profile as work. Switching between
+     * the two types at runtime moves the apps between the work tab and the private space
+     * section at the bottom of the drawer, and toggles the private space drag restriction
+     * (FLAG_NOT_PINNABLE), so normalize the type to keep both the drawer layout and item
+     * dragging stable.
+     */
+    @NonNull
+    private Map<UserHandle, UserIconInfo> normalizeUserInfos(
+            @NonNull Map<UserHandle, UserIconInfo> users) {
+        Map<UserHandle, UserIconInfo> normalized = new ArrayMap<>(users.size());
+        users.forEach((user, info) -> normalized.put(user, info.isPrivate()
+                ? new UserIconInfo(user, UserIconInfo.TYPE_WORK, info.userSerial)
+                : info));
+        return normalized;
     }
 
     @WorkerThread
