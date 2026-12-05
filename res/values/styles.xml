@@ -427,6 +427,13 @@
 
     <!-- Intentionally empty so we can override -->
     <style name="BaseIcon.Workspace" parent="BaseIcon.Workspace.Shadows">
+        <!-- Lawnchair: draw workspace icon labels without any text shadow -->
+        <item name="android:shadowRadius">0</item>
+        <item name="android:shadowColor">@android:color/transparent</item>
+        <item name="ambientShadowColor">@android:color/transparent</item>
+        <item name="ambientShadowBlur">0dp</item>
+        <item name="keyShadowColor">@android:color/transparent</item>
+        <item name="keyShadowBlur">0dp</item>
     </style>
 
     <!-- Theme for the popup container -->
