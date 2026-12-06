@@ -16,11 +16,13 @@
 
 package com.android.launcher3.model
 
+import android.content.Context
 import android.content.pm.LauncherApps
 import android.content.pm.PackageInstaller.SessionInfo
 import android.content.pm.ShortcutInfo
 import android.os.UserHandle
 import android.text.TextUtils
+import app.lawnchair.allapps.AppLaunchCounts
 import com.android.launcher3.LauncherModel.ModelUpdateTask
 import com.android.launcher3.config.FeatureFlags
 import com.android.launcher3.logging.FileLog
@@ -39,8 +41,10 @@ import java.util.function.Consumer
  * Implementation of {@link LauncherApps#Callbacks} which converts various events to corresponding
  * model tasks
  */
-class ModelLauncherCallbacks(private var taskExecutor: Consumer<ModelUpdateTask>) :
-    LauncherApps.Callback(), InstallSessionTracker.Callback {
+class ModelLauncherCallbacks(
+    private val context: Context,
+    private var taskExecutor: Consumer<ModelUpdateTask>,
+) : LauncherApps.Callback(), InstallSessionTracker.Callback {
 
     override fun onPackageAdded(packageName: String, user: UserHandle) {
         FileLog.d(TAG, "onPackageAdded triggered for packageName=$packageName, user=$user")
@@ -61,7 +65,27 @@ class ModelLauncherCallbacks(private var taskExecutor: Consumer<ModelUpdateTask>
 
     override fun onPackageRemoved(packageName: String, user: UserHandle) {
         FileLog.d(TAG, "onPackageRemoved triggered for packageName=$packageName, user=$user")
+        removeLaunchCountsIfUninstalled(packageName, user)
         taskExecutor.accept(PackageUpdatedTask(OP_REMOVE, user, packageName))
+    }
+
+    /**
+     * Drops the persisted launch counts for [packageName] once it is really gone from [user].
+     * [onPackageRemoved] can also fire while a package is being replaced, in which case the usage
+     * history must be kept.
+     */
+    private fun removeLaunchCountsIfUninstalled(packageName: String, user: UserHandle) {
+        val launcherApps = context.getSystemService(LauncherApps::class.java) ?: return
+        val stillInstalled = try {
+            launcherApps.getActivityList(packageName, user).isNotEmpty()
+        } catch (_: Exception) {
+            // If the package state can't be resolved (for example, the profile is already gone),
+            // leave the counters untouched.
+            true
+        }
+        if (!stillInstalled) {
+            AppLaunchCounts.remove(context, packageName, user)
+        }
     }
 
     override fun onPackagesAvailable(

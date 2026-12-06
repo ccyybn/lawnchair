@@ -345,6 +345,29 @@ class PreferenceManager2 @Inject constructor(
         defaultValue = setOf(),
     )
 
+    /**
+     * Number of times each app has been launched from the launcher, keyed by the flattened
+     * component key. Used to order apps in the app drawer.
+     */
+    val appLaunchCounts = preference(
+        key = stringPreferencesKey(name = "app_launch_counts"),
+        defaultValue = emptyMap<String, Int>(),
+        parse = { value ->
+            value.split(';')
+                .mapNotNull { entry ->
+                    val separator = entry.lastIndexOf('=')
+                    if (separator <= 0) return@mapNotNull null
+                    val count = entry.substring(separator + 1).toIntOrNull()
+                        ?: return@mapNotNull null
+                    entry.substring(0, separator) to count
+                }
+                .toMap()
+        },
+        save = { counts ->
+            counts.entries.joinToString(";") { "${it.key}=${it.value}" }
+        },
+    )
+
     val roundedWidgets = preference(
         key = booleanPreferencesKey(name = "rounded_widgets"),
         defaultValue = context.resources.getBoolean(R.bool.config_default_rounded_widgets),

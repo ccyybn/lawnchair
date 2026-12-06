@@ -125,7 +125,7 @@ constructor(
         lifecycle.addCloseable(dumpManager.register(this))
     }
 
-    fun newModelCallbacks() = ModelLauncherCallbacks(this::enqueueModelUpdateTask)
+    fun newModelCallbacks() = ModelLauncherCallbacks(context, this::enqueueModelUpdateTask)
 
     fun getWriter(
         verifyChanges: Boolean,
