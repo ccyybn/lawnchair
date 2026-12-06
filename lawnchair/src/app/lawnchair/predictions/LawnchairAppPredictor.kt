@@ -5,6 +5,9 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.annotation.RequiresApi
 import androidx.annotation.WorkerThread
+import app.lawnchair.allapps.AppLaunchCounts
+import app.lawnchair.preferences2.PreferenceManager2
+import app.lawnchair.preferences2.firstCached
 import com.android.launcher3.InvariantDeviceProfile
 import com.android.launcher3.LauncherModel
 import com.android.launcher3.logger.LauncherAtom.ItemInfo
@@ -29,6 +32,7 @@ import com.android.launcher3.model.PredictionUpdateTask
 import com.android.launcher3.model.PredictorState
 import com.android.launcher3.model.WidgetsPredictionUpdateTask
 import com.android.launcher3.pm.UserCache
+import com.android.launcher3.util.ComponentKey
 import com.android.launcher3.util.Executors.MODEL_EXECUTOR
 import com.android.quickstep.logging.StatsLogCompatManager
 import kotlin.time.Duration.Companion.hours
@@ -55,6 +59,7 @@ class LawnchairAppPredictor(private val context: Context) : StatsLogCompatManage
     private val eventResolver = PredictionEventResolver(userCache)
     private val usageStatsRanker = UsageStatsRanker(context)
     private val predictionEngine = LawnchairPredictionEngine(context, usageStatsRanker)
+    private val prefs2: PreferenceManager2 by lazy { PreferenceManager2.getInstance(context) }
 
     private var dismissedApps: MutableSet<String> = loadDismissedApps()
     private var lastPruneTime = 0L
@@ -144,6 +149,18 @@ class LawnchairAppPredictor(private val context: Context) : StatsLogCompatManage
             dismissedApps = loadDismissedApps()
         }
 
+        if (prefs2.predictionMode.firstCached() == UsageCountPredictor) {
+            updateUsageCountPredictions(
+                model = model,
+                dataModel = dataModel,
+                allAppsState = allAppsState,
+                hotseatState = hotseatState,
+                widgetsState = widgetsState,
+                idp = idp,
+            )
+            return
+        }
+
         val hotseatRanked = hotseatStore.getRanked()
         val allAppsRanked = allAppsStore.getRanked()
         val fallbackRanked = predictionEngine.getFallbackRanked()
@@ -172,6 +189,54 @@ class LawnchairAppPredictor(private val context: Context) : StatsLogCompatManage
         model.enqueueModelUpdateTask(PredictionUpdateTask(allAppsState, allAppsTargets))
         model.enqueueModelUpdateTask(PredictionUpdateTask(hotseatState, hotseatTargets))
         model.enqueueModelUpdateTask(WidgetsPredictionUpdateTask(widgetsState, widgetTargets))
+    }
+
+    /**
+     * Publishes predictions ranked purely by [AppLaunchCounts], used by the
+     * [UsageCountPredictor] suggestion provider.
+     */
+    @WorkerThread
+    @RequiresApi(Build.VERSION_CODES.Q)
+    private fun updateUsageCountPredictions(
+        model: LauncherModel,
+        dataModel: BgDataModel,
+        allAppsState: PredictorState,
+        hotseatState: PredictorState,
+        widgetsState: PredictorState,
+        idp: InvariantDeviceProfile,
+    ) {
+        val ranked = getUsageCountRanked()
+        val currentDismissedApps = dismissedApps.toSet()
+        val occupiedHotseatItems = predictionEngine.getOccupiedHotseatItems(dataModel)
+
+        val allAppsTargets = predictionEngine.compileAppTargets(
+            ranked,
+            idp.numDatabaseAllAppsColumns,
+            currentDismissedApps,
+        )
+        val hotseatTargets = predictionEngine.compileAppTargets(
+            ranked,
+            idp.numDatabaseHotseatIcons,
+            occupiedHotseatItems + currentDismissedApps,
+        )
+        val widgetTargets = predictionEngine.compileWidgetTargets(ranked, dataModel)
+
+        model.enqueueModelUpdateTask(PredictionUpdateTask(allAppsState, allAppsTargets))
+        model.enqueueModelUpdateTask(PredictionUpdateTask(hotseatState, hotseatTargets))
+        model.enqueueModelUpdateTask(WidgetsPredictionUpdateTask(widgetsState, widgetTargets))
+    }
+
+    /** Returns the store keys of apps ranked by how often they were launched from the launcher. */
+    private fun getUsageCountRanked(): List<String> {
+        return AppLaunchCounts.getCounts(context).entries
+            .sortedWith(
+                compareByDescending<Map.Entry<String, Int>> { it.value }
+                    .thenBy { it.key },
+            )
+            .mapNotNull { (key, _) ->
+                val componentKey = ComponentKey.fromString(key) ?: return@mapNotNull null
+                predictionEngine.toStoreKey(componentKey.componentName, componentKey.user)
+            }
     }
 
     @WorkerThread

@@ -9,6 +9,7 @@ import android.content.pm.LauncherApps
 import android.os.Build
 import android.os.Process
 import android.os.UserHandle
+import android.os.UserManager
 import android.util.Log
 import androidx.annotation.RequiresApi
 import app.lawnchair.preferences2.PreferenceManager2
@@ -16,6 +17,7 @@ import app.lawnchair.preferences2.firstCached
 import com.android.launcher3.AppFilter
 import com.android.launcher3.LauncherSettings.Favorites.CONTAINER_HOTSEAT
 import com.android.launcher3.Utilities
+import com.android.launcher3.allapps.AlphabeticalAppsList
 import com.android.launcher3.model.BgDataModel
 import com.android.launcher3.model.WidgetItem
 import com.android.launcher3.pm.UserCache
@@ -46,12 +48,35 @@ class LawnchairPredictionEngine(
         excludedKeys: Set<String> = emptySet(),
     ): List<AppTarget> {
         val launcherApps = context.getSystemService(LauncherApps::class.java)
+        val privateUsers = userCache.userProfiles.filter(::isPrivateSpaceUser).toSet()
+        val otherUsers = if (privateUsers.isEmpty()) {
+            emptyList()
+        } else {
+            userCache.userProfiles.filter { it !in privateUsers }
+        }
         return buildList(count) {
             ranked.forEach { key ->
                 if (size == count) return@buildList
 
                 val parsedKey = parseStoreKey(key) ?: return@forEach
+
+                // The private space "Add" entry is a launcher function, not an app suggestion.
+                if (parsedKey.packageName == AlphabeticalAppsList.PRIVATE_SPACE_PACKAGE) {
+                    return@forEach
+                }
+
                 val componentName = ComponentName(parsedKey.packageName, parsedKey.className)
+
+                // Apps that exist outside the private space always take precedence, so candidates
+                // from the private space are ignored for them. This keeps private usage from
+                // affecting the ranking of the non-private copy. Apps that only exist in the
+                // private space are still suggested normally.
+                if (parsedKey.user in privateUsers &&
+                    hasNonPrivateProfileCopy(componentName, otherUsers)
+                ) {
+                    return@forEach
+                }
+
                 val storeKey = toStoreKey(componentName, parsedKey.user)
                 if (storeKey in excludedKeys) return@forEach
 
@@ -74,6 +99,44 @@ class LawnchairPredictionEngine(
                 )
             }
         }
+    }
+
+    /** Returns whether [user] is the private space profile. */
+    private fun isPrivateSpaceUser(user: UserHandle): Boolean {
+        if (user == Process.myUserHandle()) return false
+        val launcherApps = context.getSystemService(LauncherApps::class.java) ?: return false
+        if (Utilities.ATLEAST_V) {
+            try {
+                launcherApps.getLauncherUserInfo(user)?.let {
+                    return it.userType == UserManager.USER_TYPE_PROFILE_PRIVATE
+                }
+            } catch (_: Exception) {
+                // Fall back to the package check below.
+            }
+        }
+        return try {
+            launcherApps.getActivityList(AlphabeticalAppsList.PRIVATE_SPACE_PACKAGE, user)
+                .isNotEmpty()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Returns whether any of the non-private [users] has [componentName]'s package installed. */
+    private fun hasNonPrivateProfileCopy(
+        componentName: ComponentName,
+        users: List<UserHandle>,
+    ): Boolean {
+        val launcherApps = context.getSystemService(LauncherApps::class.java) ?: return false
+        users.forEach { user ->
+            val activities = try {
+                launcherApps.getActivityList(componentName.packageName, user)
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (activities.isNotEmpty()) return true
+        }
+        return false
     }
 
     /**

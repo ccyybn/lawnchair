@@ -27,6 +27,7 @@ import app.lawnchair.predictions.LawnchairPredictor
 import app.lawnchair.predictions.NoPredictor
 import app.lawnchair.predictions.PredictionMode
 import app.lawnchair.predictions.SystemPredictor
+import app.lawnchair.predictions.UsageCountPredictor
 import app.lawnchair.preferences.PreferenceAdapter
 import app.lawnchair.preferences.getAdapter
 import app.lawnchair.preferences2.PreferenceManager2
@@ -122,6 +123,10 @@ private fun AppPredictionsFeature(
                 dismissedPredictionAppsSubtitle = dismissedPredictionAppsSubtitle,
             )
 
+            UsageCountPredictor -> UsageCountPredictionSettings(
+                dismissedPredictionAppsSubtitle = dismissedPredictionAppsSubtitle,
+            )
+
             NoPredictor -> Unit
         }
     }
@@ -170,6 +175,17 @@ private fun LawnchairPredictionSettings(
             },
         )
     }
+    NavigationActionPreference(
+        label = stringResource(R.string.dismissed_prediction_apps_label),
+        destination = DismissedPredictionApps,
+        subtitle = dismissedPredictionAppsSubtitle,
+    )
+}
+
+@Composable
+private fun UsageCountPredictionSettings(
+    dismissedPredictionAppsSubtitle: String,
+) {
     NavigationActionPreference(
         label = stringResource(R.string.dismissed_prediction_apps_label),
         destination = DismissedPredictionApps,

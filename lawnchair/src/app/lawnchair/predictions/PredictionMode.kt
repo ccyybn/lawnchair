@@ -18,12 +18,14 @@ sealed class PredictionMode(
         fun fromString(value: String): PredictionMode = when (value) {
             "system" -> SystemPredictor
             "lawnchair" -> LawnchairPredictor
+            "usage_count" -> UsageCountPredictor
             else -> NoPredictor
         }
 
         fun values(): List<PredictionMode> = listOf(
             SystemPredictor,
             LawnchairPredictor,
+            UsageCountPredictor,
             NoPredictor,
         )
     }
@@ -43,6 +45,14 @@ object SystemPredictor : PredictionMode(R.string.prediction_mode_system) {
 object LawnchairPredictor : PredictionMode(R.string.prediction_mode_lawnchair) {
 
     override fun toString() = "lawnchair"
+
+    override fun isAvailable(context: Context) = true
+}
+
+/** Ranks suggestions by how often each app has been launched from the launcher. */
+object UsageCountPredictor : PredictionMode(R.string.prediction_mode_usage_count) {
+
+    override fun toString() = "usage_count"
 
     override fun isAvailable(context: Context) = true
 }
