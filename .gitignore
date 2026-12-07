@@ -22,3 +22,4 @@ __pycache__
 lawnWithQuickstep/release
 lawnWithQuickstepGithub
 tools/recents-overlay/build
+tools/systemui-badge-overlay/build

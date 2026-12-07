@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Replaces SystemUI's private-space key badge with a fully transparent color.
+
+    UserBadgeDrawable wraps this drawable and draws its white background circle
+    with the wrapped drawable's alpha, so an alpha-0 color also hides the circle.
+-->
+<color xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#00000000" />
