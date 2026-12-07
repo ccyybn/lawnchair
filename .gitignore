@@ -20,3 +20,5 @@ __pycache__
 .vscode
 .fleet
 lawnWithQuickstep/release
+lawnWithQuickstepGithub
+tools/recents-overlay/build

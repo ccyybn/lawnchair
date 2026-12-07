@@ -744,7 +744,16 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
         bubbleBarLocation: BubbleBarLocation? = null,
     ) =
         executeWithErrorLog({ "Failed call showAppBubble" }) {
-            bubbles?.showAppBubble(intent, user, bubbleBarLocation)
+            // LC-Note: Match BubbleTaskViewHelper's documentLaunchMode=always behavior.
+            // Without these flags a singleTask app with an existing task (e.g. Play Store)
+            // reuses that task instead of launching into the bubble and the bubble fails.
+            val bubbleIntent =
+                intent?.let {
+                    Intent(it)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_DOCUMENT)
+                        .addFlags(Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                }
+            bubbles?.showAppBubble(bubbleIntent, user, bubbleBarLocation)
         }
 
     /** Tells SysUI to show the expanded view. */

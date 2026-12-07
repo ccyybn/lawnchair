@@ -28,7 +28,10 @@ public class BubbleAnythingFlagHelper {
 
     /** Whether creating any bubble or the overall bubble anything feature is enabled. */
     public static boolean enableCreateAnyBubble() {
-        return enableBubbleAnything() || Flags.enableCreateAnyBubble();
+        return enableBubbleAnything() || Flags.enableCreateAnyBubble()
+                // LC-Note: Android 17 ships the bubble anything feature. Standalone builds do
+                // not get the platform's aconfig flag values, so enable it from that version on.
+                || android.os.Build.VERSION.SDK_INT >= 37;
     }
 
     /** Whether creating any bubble and force task excluded from recents are enabled. */
