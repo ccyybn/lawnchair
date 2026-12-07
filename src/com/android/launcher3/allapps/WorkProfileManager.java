@@ -102,7 +102,17 @@ public class WorkProfileManager extends UserProfileManager
         } else {
             quietModeFlag = FLAG_QUIET_MODE_ENABLED;
         }
-        boolean isEnabled = !mAllApps.getAppsStore().hasModelFlag(quietModeFlag);
+        boolean isEnabled;
+        UserHandle profileUser = getProfileUser();
+        if (profileUser != null) {
+            // The model flag can be stale after system flows which do not deliver a profile
+            // broadcast, e.g. setting up a screen lock during a private space unlock. Query the
+            // live state so the paused screen with its UNPAUSE action is shown instead of a
+            // grid of greyed out apps.
+            isEnabled = !mUserManager.isQuietModeEnabled(profileUser);
+        } else {
+            isEnabled = !mAllApps.getAppsStore().hasModelFlag(quietModeFlag);
+        }
         updateCurrentState(isEnabled ? STATE_ENABLED : STATE_DISABLED);
         if (mWorkUtilityView != null) {
             // reset the position of the button and clear IME insets.

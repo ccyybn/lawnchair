@@ -1234,6 +1234,12 @@ public class Launcher extends StatefulActivity<LauncherState>
         TraceHelper.INSTANCE.beginSection(ON_RESUME_EVT);
         super.onResume();
 
+        if (mAppsView != null) {
+            // The profile state can change while a system UI flow is in the foreground (for
+            // example private space being locked during screen lock setup), so refresh it.
+            mAppsView.getWorkManager().reset();
+        }
+
         if (mDeferOverlayCallbacks) {
             scheduleDeferredCheck();
         } else {
