@@ -32,6 +32,7 @@ import android.view.InputEvent;
 import android.view.WindowManagerGlobal;
 
 import java.io.PrintWriter;
+import java.lang.reflect.Method;
 
 /**
  * Manages the input consumer that allows the SystemUI to directly receive input.
@@ -137,19 +138,50 @@ public class InputConsumerController {
      */
     public void registerInputConsumer() {
         if (mInputEventReceiver == null) {
-            final InputChannel inputChannel = new InputChannel();
             try {
                 mWindowManager.destroyInputConsumer(mToken, DEFAULT_DISPLAY);
-                mWindowManager.createInputConsumer(mToken, mName, DEFAULT_DISPLAY, inputChannel);
             } catch (RemoteException e) {
-                Log.e(TAG, "Failed to create input consumer", e);
+                Log.e(TAG, "Failed to destroy input consumer", e);
             }
+            final InputChannel inputChannel = createInputConsumer();
             mInputEventReceiver = new InputEventReceiver(inputChannel, Looper.myLooper(),
                     Choreographer.getInstance());
             if (mRegistrationListener != null) {
                 mRegistrationListener.onRegistrationChanged(true /* isRegistered */);
             }
         }
+    }
+
+    /**
+     * Creates the input consumer, supporting both the pre-Android-17 AIDL
+     * ({@code createInputConsumer(token, name, displayId, out channel)}) and the
+     * Android 17 AIDL ({@code createInputConsumer(token, name, displayId)} returning the
+     * channel). Reflection is used so this code keeps compiling against older framework stubs.
+     */
+    private InputChannel createInputConsumer() {
+        try {
+            final Method method = IWindowManager.class.getMethod("createInputConsumer",
+                    IBinder.class, String.class, int.class);
+            final Object result = method.invoke(mWindowManager, mToken, mName, DEFAULT_DISPLAY);
+            if (result instanceof InputChannel) {
+                return (InputChannel) result;
+            }
+        } catch (NoSuchMethodException e) {
+            // Android 16 and earlier use the out-parameter variant below.
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Log.e(TAG, "Failed to create input consumer", e);
+            return new InputChannel();
+        }
+
+        final InputChannel inputChannel = new InputChannel();
+        try {
+            final Method method = IWindowManager.class.getMethod("createInputConsumer",
+                    IBinder.class, String.class, int.class, InputChannel.class);
+            method.invoke(mWindowManager, mToken, mName, DEFAULT_DISPLAY, inputChannel);
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Log.e(TAG, "Failed to create input consumer", e);
+        }
+        return inputChannel;
     }
 
     /**

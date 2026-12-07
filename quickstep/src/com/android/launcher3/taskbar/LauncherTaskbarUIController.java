@@ -97,8 +97,19 @@ public class LauncherTaskbarUIController extends TaskbarUIController {
                     mControllers.taskbarViewController.onRotationChanged(dp);
                 }
             };
-    private final HomeVisibilityState.VisibilityChangeListener  mVisibilityChangeListener =
-            this::onLauncherVisibilityChanged;
+    private final HomeVisibilityState.VisibilityChangeListener mVisibilityChangeListener =
+            new HomeVisibilityState.VisibilityChangeListener() {
+                @Override
+                public boolean handleDesktopVisibilityOnlyChanges() {
+                    return true;
+                }
+
+                @Override
+                public void onHomeVisibilityChanged(boolean isVisible,
+                        boolean keyguardGoingAwayOrWaking, boolean behindDesktop) {
+                    onLauncherVisibilityChanged(isVisible && !behindDesktop);
+                }
+            };
 
     // Initialized in init.
     private final TaskbarLauncherStateController
@@ -132,7 +143,9 @@ public class LauncherTaskbarUIController extends TaskbarUIController {
         mLauncher.setTaskbarUIController(this);
 
         mHomeState.addListener(mVisibilityChangeListener);
-        onLauncherVisibilityChanged(mHomeState.isHomeVisible(), true /* fromInit */);
+        onLauncherVisibilityChanged(
+                mHomeState.isHomeVisible() && !mHomeState.isHomeBehindDesktop(),
+                true /* fromInit */);
 
         onStashedInAppChanged(mLauncher.getDeviceProfile());
         mLauncher.addOnDeviceProfileChangeListener(mOnDeviceProfileChangeListener);

@@ -21,6 +21,7 @@ import android.graphics.Bitmap
 import android.graphics.Bitmap.Config.ARGB_8888
 import android.graphics.Color
 import android.graphics.Rect
+import android.os.Build
 import android.util.Log
 import android.view.WindowInsetsController.Appearance
 import android.window.TaskSnapshot
@@ -48,8 +49,20 @@ data class ThumbnailData(
         private fun makeThumbnail(snapshot: TaskSnapshot): Bitmap {
             var thumbnail: Bitmap? = null
             try {
-                snapshot.hardwareBuffer?.use { buffer ->
-                    thumbnail = Bitmap.wrapHardwareBuffer(buffer, snapshot.colorSpace)
+                if (Build.VERSION.SDK_INT >= 37) {
+                    // LC-Note: Android 17 deprecated getHardwareBuffer() and changed it to always
+                    // return null. Use TaskSnapshot.wrapToBitmap() instead.
+                    thumbnail = try {
+                        snapshot.javaClass.getMethod("wrapToBitmap")
+                            .invoke(snapshot) as Bitmap?
+                    } catch (e: ReflectiveOperationException) {
+                        Log.e("ThumbnailData", "Failed to wrap snapshot bitmap", e)
+                        null
+                    }
+                } else {
+                    snapshot.hardwareBuffer?.use { buffer ->
+                        thumbnail = Bitmap.wrapHardwareBuffer(buffer, snapshot.colorSpace)
+                    }
                 }
             } catch (ex: IllegalArgumentException) {
                 // TODO(b/157562905): Workaround for a crash when we get a snapshot without this

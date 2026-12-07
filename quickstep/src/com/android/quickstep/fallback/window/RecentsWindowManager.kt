@@ -216,7 +216,13 @@ constructor(
     private val homeVisibilityState = SystemUiProxy.INSTANCE.get(this).homeVisibilityState
     private val homeVisibilityListener =
         object : HomeVisibilityState.VisibilityChangeListener {
-            override fun onHomeVisibilityChanged(isVisible: Boolean) {
+            override fun handleDesktopVisibilityOnlyChanges() = false
+
+            override fun onHomeVisibilityChanged(
+                isVisible: Boolean,
+                keyguardGoingAwayOrWaking: Boolean,
+                behindDesktop: Boolean,
+            ) {
                 if (isShowing() && !isVisible && isInState(DEFAULT)) {
                     // handling state where we end recents animation by swiping livetile away
                     // TODO: animate this switch.

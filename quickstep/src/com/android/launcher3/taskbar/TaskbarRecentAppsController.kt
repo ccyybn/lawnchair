@@ -65,7 +65,11 @@ class TaskbarRecentAppsController(
         }
 
     val enableRecentTasksThrottle =
-        if (Utilities.ATLEAST_BAKLAVA_1) {
+        if (Utilities.ATLEAST_CINNAMON_BUN) {
+            // LC-Note: Android 17 removed this framework flag; the throttling bugfix is
+            // unconditional there.
+            true
+        } else if (Utilities.ATLEAST_BAKLAVA_1) {
             DesktopExperienceFlags.ENABLE_TASKBAR_RECENT_TASKS_THROTTLE_BUGFIX.isTrue
         } else {
             false

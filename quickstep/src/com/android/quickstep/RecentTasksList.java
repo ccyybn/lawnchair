@@ -31,7 +31,6 @@ import android.content.pm.ParceledListSlice;
 import android.os.Process;
 import android.os.RemoteException;
 import android.util.SparseBooleanArray;
-import android.window.DesktopExperienceFlags;
 
 import androidx.annotation.Nullable;
 import androidx.annotation.VisibleForTesting;
@@ -514,30 +513,13 @@ public class RecentTasksList {
         Set<Integer> minimizedTaskIds = minimizedTaskIdArray != null
                 ? CollectionsKt.toSet(ArraysKt.asIterable(minimizedTaskIdArray))
                 : Collections.emptySet();
-        if (!DesktopExperienceFlags.ENABLE_MULTIPLE_DESKTOPS_BACKEND.isTrue()) {
-            // This code is not needed when the multiple desktop feature is enabled, since Shell
-            // will send a single `GroupedTaskInfo` for each desk with a unique `deskId` across
-            // all displays.
-            Map<Integer, List<Task>> perDisplayTasks = new HashMap<>();
-            for (TaskInfo taskInfo : recentTaskInfo.getTaskInfoList()) {
-                Task task = createTask(taskInfo, minimizedTaskIds);
-                List<Task> tasks = perDisplayTasks.computeIfAbsent(
-                        ExternalDisplaysKt.getSafeDisplayId(task),
-                        k -> new ArrayList<>());
-                tasks.add(task);
-            }
-            // When the multiple desktop feature is disabled, there can only be up to a single desk
-            // on each display, The desk ID doesn't matter and should not be used.
-            return MapsKt.map(perDisplayTasks,
-                    it -> new DesktopTask(DesktopVisibilityController.INACTIVE_DESK_ID, it.getKey(),
-                            it.getValue()));
-        } else {
-            final int deskId = recentTaskInfo.getDeskId();
-            final int displayId = recentTaskInfo.getDeskDisplayId();
-            List<Task> tasks = CollectionsKt.map(recentTaskInfo.getTaskInfoList(),
-                    it -> createTask(it, minimizedTaskIds));
-            return List.of(new DesktopTask(deskId, displayId, tasks));
-        }
+        // LC-Note: Android 17 removed ENABLE_MULTIPLE_DESKTOPS_BACKEND; Shell always sends a
+        // single GroupedTaskInfo per desk with a unique deskId across all displays.
+        final int deskId = recentTaskInfo.getDeskId();
+        final int displayId = recentTaskInfo.getDeskDisplayId();
+        List<Task> tasks = CollectionsKt.map(recentTaskInfo.getTaskInfoList(),
+                it -> createTask(it, minimizedTaskIds));
+        return List.of(new DesktopTask(deskId, displayId, tasks));
     }
 
     public void dump(String prefix, PrintWriter writer) {

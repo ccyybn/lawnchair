@@ -44,7 +44,6 @@ import android.view.MotionEvent
 import android.view.RemoteAnimationTarget
 import android.view.SurfaceControl
 import android.view.SurfaceControl.Transaction
-import android.window.DesktopModeFlags.ENABLE_DESKTOP_WINDOWING_TASKBAR_RUNNING_APPS
 import android.window.IOnBackInvokedCallback
 import android.window.RemoteTransition
 import android.window.TaskSnapshot
@@ -1140,12 +1139,9 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
     }
 
     private fun shouldEnableRunningTasksForDesktopMode(): Boolean =
-        DesktopModeStatus.canEnterDesktopMode(context) &&
-            if (Utilities.ATLEAST_BAKLAVA) {
-                ENABLE_DESKTOP_WINDOWING_TASKBAR_RUNNING_APPS.isTrue
-            } else {
-                false
-            }
+        // LC-Note: Android 17 removed ENABLE_DESKTOP_WINDOWING_TASKBAR_RUNNING_APPS; running
+        // tasks are available whenever desktop mode is enabled.
+        DesktopModeStatus.canEnterDesktopMode(context)
 
     private fun handleMessageAsync(msg: Message): Boolean {
         return when (msg.what) {
@@ -1351,6 +1347,31 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
             reply: Parcel?,
             flags: Int,
         ): Boolean {
+            if (android.os.Build.VERSION.SDK_INT >= 37
+                    && code == LC_TRANSACTION_onAnimationStart_AOSP_CinnamonBun) {
+                // LC-Note: Android 17 removed minimizedHomeBounds from onAnimationStart and
+                // moved TransitionInfo to the end. Parse the new layout manually because the
+                // bundled WMShell AIDL is still the Android 16 one.
+                data.enforceInterface(IRecentsAnimationRunner.DESCRIPTOR)
+                val controller = IRecentsAnimationController.Stub.asInterface(
+                    data.readStrongBinder())
+                val apps = data.createTypedArray(RemoteAnimationTarget.CREATOR)
+                val wallpapers = data.createTypedArray(RemoteAnimationTarget.CREATOR)
+                val homeContentInsets = data.readTypedObject(Rect.CREATOR)
+                val extras = data.readTypedObject(Bundle.CREATOR)
+                val transitionInfo = data.readTypedObject(TransitionInfo.CREATOR)
+                data.enforceNoDataAvail()
+                onAnimationStart(
+                    controller,
+                    apps,
+                    wallpapers,
+                    homeContentInsets,
+                    /* minimizedHomeBounds= */ null,
+                    extras,
+                    transitionInfo,
+                )
+                return true
+            }
             if (usesNothingOs4BaklavaInitialRecentsTransitionAidl()
                     && code == LC_TRANSACTION_onAnimationStartWithSurfaceTransaction) {
                 // LC-Note: What even the fuck this is (this handles a Nothing OS 4 binder transaction)
@@ -1494,6 +1515,10 @@ class SystemUiProxy @Inject constructor(@ApplicationContext private val context:
          * is higher than AOSP 16.0 or [LC_TRANSACTION_startRecentsTransition_AOSP_BaklavaInitial] */
         private const val LC_TRANSACTION_startRecentsTransition_NothingOS_4_BaklavaInitial =
             IBinder.FIRST_CALL_TRANSACTION + 5
+
+        /** LC-Note: Android 17 AOSP onAnimationStart binder code */
+        private const val LC_TRANSACTION_onAnimationStart_AOSP_CinnamonBun =
+            IBinder.FIRST_CALL_TRANSACTION + 2
 
         /** LC-Note: onAnimationStartWithSurfaceTransac binder code */
         private const val LC_TRANSACTION_onAnimationStartWithSurfaceTransaction =

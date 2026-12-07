@@ -135,12 +135,7 @@ public class ActivityManagerWrapper {
      * @return the task snapshot for the given {@param taskId}.
      */
     public @NonNull ThumbnailData getTaskThumbnail(int taskId, boolean isLowResolution) {
-        TaskSnapshot snapshot = null;
-        try {
-            snapshot = getService().getTaskSnapshot(taskId, isLowResolution);
-        } catch (RemoteException e) {
-            Log.w(TAG, "Failed to retrieve task snapshot", e);
-        }
+        final TaskSnapshot snapshot = getTaskSnapshotCompat(taskId, isLowResolution);
         if (snapshot != null) {
             return ThumbnailData.fromSnapshot(snapshot);
         } else {
@@ -155,16 +150,57 @@ public class ActivityManagerWrapper {
      */
     @NonNull
     public ThumbnailData takeTaskThumbnail(int taskId) {
-        TaskSnapshot snapshot = null;
-        try {
-            snapshot = getService().takeTaskSnapshot(taskId, /* updateCache= */ true);
-        } catch (RemoteException e) {
-            Log.w(TAG, "Failed to take task snapshot", e);
-        }
+        final TaskSnapshot snapshot = takeTaskSnapshotCompat(taskId);
         if (snapshot != null) {
             return ThumbnailData.fromSnapshot(snapshot);
         } else {
             return new ThumbnailData();
+        }
+    }
+
+    private static TaskSnapshot getTaskSnapshotCompat(int taskId, boolean isLowResolution) {
+        if (Build.VERSION.SDK_INT >= 37) {
+            // LC-Note: Android 17 moved task snapshots from IActivityTaskManager to
+            // android.window.TaskSnapshotManager.
+            try {
+                final Class<?> clazz = Class.forName("android.window.TaskSnapshotManager");
+                final Object manager = clazz.getMethod("getInstance").invoke(null);
+                final int resolution = (int) clazz.getMethod("convertRetrieveFlag", boolean.class)
+                        .invoke(null, isLowResolution);
+                return (TaskSnapshot) clazz.getMethod("getTaskSnapshot", int.class, int.class)
+                        .invoke(manager, taskId, resolution);
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                Log.w(TAG, "Failed to retrieve task snapshot", e);
+                return null;
+            }
+        }
+        try {
+            return getService().getTaskSnapshot(taskId, isLowResolution);
+        } catch (RemoteException e) {
+            Log.w(TAG, "Failed to retrieve task snapshot", e);
+            return null;
+        }
+    }
+
+    private static TaskSnapshot takeTaskSnapshotCompat(int taskId) {
+        if (Build.VERSION.SDK_INT >= 37) {
+            // LC-Note: Android 17 moved task snapshots from IActivityTaskManager to
+            // android.window.TaskSnapshotManager.
+            try {
+                final Class<?> clazz = Class.forName("android.window.TaskSnapshotManager");
+                final Object manager = clazz.getMethod("getInstance").invoke(null);
+                return (TaskSnapshot) clazz.getMethod("takeTaskSnapshot", int.class, boolean.class)
+                        .invoke(manager, taskId, /* updateCache= */ true);
+            } catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
+                Log.w(TAG, "Failed to take task snapshot", e);
+                return null;
+            }
+        }
+        try {
+            return getService().takeTaskSnapshot(taskId, /* updateCache= */ true);
+        } catch (RemoteException e) {
+            Log.w(TAG, "Failed to take task snapshot", e);
+            return null;
         }
     }
 

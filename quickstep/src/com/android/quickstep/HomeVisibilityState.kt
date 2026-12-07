@@ -16,6 +16,8 @@
 
 package com.android.quickstep
 
+import android.os.IBinder
+import android.os.Parcel
 import android.os.RemoteException
 import android.util.Log
 import android.view.InsetsState
@@ -23,18 +25,25 @@ import android.view.WindowInsets
 import com.android.launcher3.Utilities
 import com.android.launcher3.config.FeatureFlags
 import com.android.launcher3.util.Executors
+import com.android.wm.shell.shared.IHomeTransitionListener
 import com.android.wm.shell.shared.IHomeTransitionListener.Stub
 import com.android.wm.shell.shared.IShellTransitions
+import java.util.concurrent.CopyOnWriteArrayList
 
 /** Class to track visibility state of Launcher */
 class HomeVisibilityState {
 
+    @Volatile
     var isHomeVisible = true
+        private set
+
+    @Volatile
+    var isHomeBehindDesktop = false
         private set
 
     @Volatile var navbarInsetPosition = 0
 
-    private var listeners = mutableSetOf<VisibilityChangeListener>()
+    private var listeners = CopyOnWriteArrayList<VisibilityChangeListener>()
 
     fun addListener(l: VisibilityChangeListener) = listeners.add(l)
 
@@ -45,11 +54,59 @@ class HomeVisibilityState {
         try {
             transitions?.setHomeTransitionListener(
                 object : Stub() {
+                    override fun onTransact(
+                        code: Int,
+                        data: Parcel,
+                        reply: Parcel?,
+                        flags: Int,
+                    ): Boolean {
+                        if (android.os.Build.VERSION.SDK_INT >= 37
+                                && code == IBinder.FIRST_CALL_TRANSACTION) {
+                            // LC-Note: Android 17 adds two more booleans to this callback.
+                            data.enforceInterface(IHomeTransitionListener.DESCRIPTOR)
+                            val isVisible = data.readBoolean()
+                            val keyguardGoingAwayOrWaking = data.readBoolean()
+                            val behindDesktop = data.readBoolean()
+                            data.enforceNoDataAvail()
+                            handleHomeVisibilityChanged(
+                                isVisible,
+                                keyguardGoingAwayOrWaking,
+                                behindDesktop,
+                            )
+                            return true
+                        }
+                        return super.onTransact(code, data, reply, flags)
+                    }
+
                     override fun onHomeVisibilityChanged(isVisible: Boolean) {
+                        // Android 16 and earlier only send the visibility bit.
+                        handleHomeVisibilityChanged(
+                            isVisible,
+                            keyguardGoingAwayOrWaking = false,
+                            behindDesktop = false,
+                        )
+                    }
+
+                    private fun handleHomeVisibilityChanged(
+                        isVisible: Boolean,
+                        keyguardGoingAwayOrWaking: Boolean,
+                        behindDesktop: Boolean,
+                    ) {
                         Utilities.postAsyncCallback(Executors.MAIN_EXECUTOR.handler) {
+                            val homeVisibilityChanged = isHomeVisible != isVisible
                             isHomeVisible = isVisible
-                            val copiedListeners = listeners.toSet()
-                            copiedListeners.forEach { it.onHomeVisibilityChanged(isVisible) }
+                            isHomeBehindDesktop = behindDesktop
+                            listeners.forEach {
+                                if (homeVisibilityChanged ||
+                                    it.handleDesktopVisibilityOnlyChanges()
+                                ) {
+                                    it.onHomeVisibilityChanged(
+                                        isVisible,
+                                        keyguardGoingAwayOrWaking,
+                                        behindDesktop,
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -86,7 +143,14 @@ class HomeVisibilityState {
     }
 
     interface VisibilityChangeListener {
-        fun onHomeVisibilityChanged(isVisible: Boolean)
+        /** Whether this listener needs callbacks when only the desktop visibility changes. */
+        fun handleDesktopVisibilityOnlyChanges(): Boolean
+
+        fun onHomeVisibilityChanged(
+            isVisible: Boolean,
+            keyguardGoingAwayOrWaking: Boolean,
+            behindDesktop: Boolean,
+        )
     }
 
     override fun toString() = "{HomeVisibilityState isHomeVisible=$isHomeVisible}"

@@ -16,7 +16,6 @@
 package com.android.quickstep;
 
 import static android.app.WindowConfiguration.ACTIVITY_TYPE_HOME;
-import static android.view.Display.DEFAULT_DISPLAY;
 
 import static com.android.launcher3.Flags.enableScalingRevealHomeAnimation;
 import static com.android.launcher3.util.Executors.MAIN_EXECUTOR;
@@ -35,7 +34,6 @@ import android.content.Intent;
 import android.os.SystemProperties;
 import android.util.Log;
 import android.view.RemoteAnimationTarget;
-import android.window.DesktopExperienceFlags;
 import android.window.TransitionInfo;
 
 import androidx.annotation.NonNull;
@@ -393,17 +391,9 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
      * @param homeAction The lambda to execute for the standard home action on the default display.
      */
     public void maybeStartHomeAction(Runnable homeAction) {
-        if (!DesktopExperienceFlags.ENABLE_REJECT_HOME_TRANSITION.isTrue()) {
-          homeAction.run();
-          return;
-        }
-
-        if (mDisplayId == DEFAULT_DISPLAY) {
-            homeAction.run();
-        } else {
-            // TODO: b/378443899 - Implement the reject home transition.
-            // For now, simply suppress the transition.
-        }
+        // LC-Note: Android 17 removed ENABLE_REJECT_HOME_TRANSITION. Always run the home
+        // action to preserve the pre-Android-17 behavior on this phone fork.
+        homeAction.run();
     }
 
     /**
