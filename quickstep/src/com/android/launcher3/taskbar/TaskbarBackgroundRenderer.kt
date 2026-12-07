@@ -82,7 +82,11 @@ class TaskbarBackgroundRenderer(private val context: TaskbarActivityContext) {
         context.resources.getDimensionPixelSize(R.dimen.taskbar_stashed_handle_width)
 
     private val stashedHandleHeight =
-        context.resources.getDimensionPixelSize(R.dimen.taskbar_stashed_handle_height)
+        if (context.isNavbarHintEnabled) {
+            context.resources.getDimensionPixelSize(R.dimen.taskbar_stashed_handle_height)
+        } else {
+            0
+        }
 
     init {
         paint.color = context.getColor(R.color.taskbar_background)

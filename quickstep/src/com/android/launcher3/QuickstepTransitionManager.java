@@ -71,6 +71,7 @@ import static com.android.systemui.shared.system.QuickStepContract.getWindowCorn
 import static com.android.systemui.shared.system.QuickStepContract.supportsRoundedCornersOnWindows;
 import static com.android.wm.shell.Flags.enableDynamicInsetsForAppLaunch;
 
+import android.Manifest;
 import android.animation.Animator;
 import android.animation.AnimatorListenerAdapter;
 import android.animation.AnimatorSet;
@@ -80,6 +81,7 @@ import android.app.ActivityOptions;
 import android.app.WindowConfiguration;
 import android.app.role.RoleManager;
 import android.content.ComponentName;
+import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.graphics.Color;
 import android.graphics.Matrix;
@@ -776,7 +778,11 @@ public class QuickstepTransitionManager implements OnDeviceProfileChangeListener
             @Override
             public void onAnimationStart(Animator animation) {
                 LauncherTaskbarUIController taskbarController = mLauncher.getTaskbarUIController();
-                if (taskbarController != null && taskbarController.shouldShowEduOnAppLaunch()) {
+                // LC-Note: This write requires WRITE_SECURE_SETTINGS, which a data app
+                // cannot hold; skip the education bookkeeping instead of crashing.
+                if (taskbarController != null && taskbarController.shouldShowEduOnAppLaunch()
+                        && mLauncher.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS)
+                                == PackageManager.PERMISSION_GRANTED) {
                     // LAUNCHER_TASKBAR_EDUCATION_SHOWING is set to true here, when the education
                     // flow is about to start, to avoid a race condition with other components
                     // that would show something else to the user as soon as the app is opened.

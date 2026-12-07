@@ -24,6 +24,7 @@ import android.content.ContentResolver;
 import android.content.Context;
 import android.database.ContentObserver;
 import android.net.Uri;
+import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.provider.Settings;
@@ -79,6 +80,8 @@ public class SettingsCache extends ContentObserver {
 
     private static final String SYSTEM_URI_PREFIX = Settings.System.CONTENT_URI.toString();
     private static final String GLOBAL_URI_PREFIX = Settings.Global.CONTENT_URI.toString();
+    // LC-Note: LineageOS stores some launcher settings in its own provider.
+    private static final String LINEAGE_SYSTEM_URI_PREFIX = "content://lineagesettings/system";
 
     private final Function<Uri, CopyOnWriteArrayList<OnChangeListener>> mListenerMapper = uri -> {
         registerUriAsync(uri);
@@ -175,12 +178,30 @@ public class SettingsCache extends ContentObserver {
             newVal = Settings.System.getInt(mResolver, key, defaultValue) == 1;
         } else if (keyUri.toString().startsWith(GLOBAL_URI_PREFIX)) {
             newVal = Settings.Global.getInt(mResolver, key, defaultValue) == 1;
+        } else if (keyUri.toString().startsWith(LINEAGE_SYSTEM_URI_PREFIX)) {
+            newVal = getLineageSystemInt(key, defaultValue) == 1;
         } else { // SETTING_SECURE
             newVal = Settings.Secure.getInt(mResolver, key, defaultValue) == 1;
         }
 
         mKeyCache.put(keyUri, newVal);
         return newVal;
+    }
+
+    private int getLineageSystemInt(String key, int defaultValue) {
+        try {
+            Bundle result = mResolver.call(
+                    Uri.parse(LINEAGE_SYSTEM_URI_PREFIX), "GET_system", key, null);
+            if (result != null) {
+                String value = result.getString("value");
+                if (value != null) {
+                    return Integer.parseInt(value);
+                }
+            }
+        } catch (RuntimeException | LinkageError e) {
+            // Not a LineageOS device, or the provider is unavailable.
+        }
+        return defaultValue;
     }
 
     /**

@@ -15,9 +15,11 @@
  */
 package com.android.launcher3.taskbar
 
+import android.Manifest
 import android.animation.AnimatorSet
 import android.animation.ValueAnimator
 import android.content.Context
+import android.content.pm.PackageManager
 import android.provider.Settings
 import android.provider.Settings.Secure.LAUNCHER_TASKBAR_EDUCATION_SHOWING
 import android.util.AttributeSet
@@ -156,7 +158,13 @@ constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0
     override fun onDetachedFromWindow() {
         super.onDetachedFromWindow()
 //        findOnBackInvokedDispatcher()?.unregisterOnBackInvokedCallback(this)
-        Settings.Secure.putInt(mContext.contentResolver, LAUNCHER_TASKBAR_EDUCATION_SHOWING, 0)
+        // LC-Note: This write requires WRITE_SECURE_SETTINGS, which a data app cannot hold.
+        if (
+            mContext.checkSelfPermission(Manifest.permission.WRITE_SECURE_SETTINGS) ==
+                PackageManager.PERMISSION_GRANTED
+        ) {
+            Settings.Secure.putInt(mContext.contentResolver, LAUNCHER_TASKBAR_EDUCATION_SHOWING, 0)
+        }
     }
 
     private fun closeComplete() {

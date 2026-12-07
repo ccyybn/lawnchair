@@ -243,6 +243,7 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
     private boolean mIsUserSetupComplete;
     private boolean mIsNavBarForceVisible;
     private boolean mIsNavBarKidsMode;
+    private boolean mIsNavbarHintEnabled;
 
     private boolean mIsDestroyed = false;
     private boolean mAddedWindow = false;
@@ -509,6 +510,8 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
                 Settings.Secure.getUriFor(Settings.Secure.USER_SETUP_COMPLETE), 0);
         mIsNavBarKidsMode = settingsCache.getValue(
                 Settings.Secure.getUriFor(Settings.Secure.NAV_BAR_KIDS_MODE), 0);
+        mIsNavbarHintEnabled = settingsCache.getValue(
+                TaskbarManagerImpl.NAVIGATION_BAR_HINT_URI);
         mIsNavBarForceVisible = mIsNavBarKidsMode;
     }
 
@@ -1362,6 +1365,9 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
         Resources resources = getResources();
 
         if (isPhoneMode()) {
+            if (isGestureNav() && !mIsNavbarHintEnabled) {
+                return 0;
+            }
             return isThreeButtonNav() ?
                     resources.getDimensionPixelSize(R.dimen.taskbar_phone_size) :
                     resources.getDimensionPixelSize(R.dimen.taskbar_stashed_size);
@@ -2062,6 +2068,10 @@ public class TaskbarActivityContext extends BaseTaskbarContext {
 
     public boolean isUserSetupComplete() {
         return mIsUserSetupComplete;
+    }
+
+    public boolean isNavbarHintEnabled() {
+        return mIsNavbarHintEnabled;
     }
 
     /**
