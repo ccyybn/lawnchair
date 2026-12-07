@@ -146,6 +146,9 @@ class LawnchairShortcut {
                 val installer = PackageManagerHelper.INSTANCE.get(context)
                     .getAppInstallerPackage(packageName) ?: return@Factory null
                 if (installer !in SUPPORTED_STORES) return@Factory null
+                // LC-Note: Don't offer "Open in store" for the store app itself; it opens
+                // an invalid store link (e.g. Play Store shows "Item not found").
+                if (packageName == installer) return@Factory null
                 OpenInStore(activity, itemInfo, originalView, packageName, installer)
             }
 
