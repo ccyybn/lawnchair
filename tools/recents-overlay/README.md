@@ -1,5 +1,8 @@
 # Recents component overlay
 
+> For the full Android 17 / Bubble porting and rebase notes, see
+> [`docs/bubble-android17.md`](../../docs/bubble-android17.md).
+
 A tiny static Runtime Resource Overlay (RRO) that overrides
 `android:string/config_recentsComponentName` so that Lawnchair is treated as the
 platform recents component.
