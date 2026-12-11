@@ -191,6 +191,15 @@ public class OtherActivityInputConsumer extends ContextWrapper implements InputC
 
     @Override
     public void onMotionEvent(MotionEvent ev) {
+        final int debugAction = ev.getActionMasked();
+        if (debugAction == ACTION_DOWN || debugAction == ACTION_UP || debugAction == ACTION_CANCEL) {
+            Log.w("LauncherFreeze", "FREEZE OAC onMotionEvent: action="
+                    + MotionEvent.actionToString(debugAction)
+                    + " velocityTracker=" + (mVelocityTracker != null)
+                    + " passedSlop=" + mPassedWindowMoveSlop
+                    + " handler=" + (mInteractionHandler != null)
+                    + " callbacks=" + (mActiveCallbacks != null));
+        }
         if (mVelocityTracker == null) {
             return;
         }
@@ -407,6 +416,8 @@ public class OtherActivityInputConsumer extends ContextWrapper implements InputC
     }
 
     private void notifyGestureStarted(boolean isLikelyToStartNewTask) {
+        Log.w("LauncherFreeze", "FREEZE OAC notifyGestureStarted: likelyNewTask="
+                + isLikelyToStartNewTask + " handler=" + (mInteractionHandler != null));
         if (mInteractionHandler == null) {
             return;
         }
@@ -440,6 +451,9 @@ public class OtherActivityInputConsumer extends ContextWrapper implements InputC
             Log.d(TAG, "startTouchTrackingForWindowAnimation: isRecentsAnimationRunning="
                     + mTaskAnimationManager.isRecentsAnimationRunning());
         }
+        Log.w("LauncherFreeze", "FREEZE OAC startTouchTracking: running="
+                + mTaskAnimationManager.isRecentsAnimationRunning()
+                + " handler=" + (mInteractionHandler != null));
         if (mTaskAnimationManager.isRecentsAnimationRunning()) {
             mActiveCallbacks = mTaskAnimationManager.continueRecentsAnimation(mGestureState);
             mActiveCallbacks.removeListener(mCleanupHandler);
@@ -468,6 +482,11 @@ public class OtherActivityInputConsumer extends ContextWrapper implements InputC
      */
     private void finishTouchTracking(MotionEvent ev) {
         TraceHelper.INSTANCE.beginSection(UP_EVT);
+        Log.w("LauncherFreeze", "FREEZE OAC finishTouchTracking: action="
+                + MotionEvent.actionToString(ev.getActionMasked())
+                + " passedSlop=" + mPassedWindowMoveSlop
+                + " handler=" + (mInteractionHandler != null)
+                + " callbacks=" + (mActiveCallbacks != null));
         if (DEBUG) {
             Log.d(TAG, "finishTouchTracking: mPassedWindowMoveSlop=" + mPassedWindowMoveSlop);
             Log.d(TAG, "finishTouchTracking: mInteractionHandler=" + mInteractionHandler);

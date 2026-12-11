@@ -1032,6 +1032,12 @@ public class TouchInteractionService extends Service {
         }
         MotionEvent event = (MotionEvent) ev;
 
+        final int debugAction = event.getActionMasked();
+        if (debugAction == ACTION_DOWN || debugAction == ACTION_UP || debugAction == ACTION_CANCEL) {
+            Log.w("LauncherFreeze", "FREEZE TIS input: action="
+                    + MotionEvent.actionToString(debugAction) + " display=" + displayId);
+        }
+
         TestLogging.recordMotionEvent(
                 TestProtocol.SEQUENCE_TIS, "TouchInteractionService.onInputEvent", event);
 
@@ -1081,6 +1087,10 @@ public class TouchInteractionService extends Service {
             taskAnimationManager.notifyNewGestureStart();
         }
         if (taskAnimationManager.shouldIgnoreMotionEvents()) {
+            if (action == ACTION_DOWN || action == ACTION_UP || action == ACTION_CANCEL) {
+                Log.w("LauncherFreeze", "FREEZE TIS IGNORING: action="
+                        + MotionEvent.actionToString(action) + " display=" + displayId);
+            }
             if (action == ACTION_DOWN || isHoverActionWithoutConsumer) {
                 if (Utilities.ATLEAST_S) ActiveGestureProtoLogProxy.logOnInputIgnoringFollowingEvents(displayId);
             }

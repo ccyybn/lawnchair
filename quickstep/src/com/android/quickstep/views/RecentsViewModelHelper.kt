@@ -16,6 +16,7 @@
 
 package com.android.quickstep.views
 
+import android.util.Log
 import com.android.launcher3.util.coroutines.DispatcherProvider
 import com.android.quickstep.ViewUtils
 import com.android.quickstep.recents.viewmodel.RecentsViewModel
@@ -42,10 +43,21 @@ class RecentsViewModelHelper(
     ) {
         // Update recentsViewModel and apply the thumbnailOverride ASAP, before waiting inside
         // viewAttachedScope.
+        Log.w(
+            "LauncherFreeze",
+            "FREEZE RVHelper switchToScreenshot map=${updatedThumbnails?.keys}",
+        )
+        updatedThumbnails?.forEach { (taskId, data) ->
+            Log.w(
+                "LauncherFreeze",
+                "FREEZE RVHelper map task=$taskId bitmap=${data.thumbnail != null}",
+            )
+        }
         recentsViewModel.setRunningTaskShowScreenshot(true)
         recentsCoroutineScope.launch(dispatcherProvider.lightweightBackground) {
             recentsViewModel.waitForRunningTaskShowScreenshotToUpdate()
             recentsViewModel.waitForThumbnailsToUpdate(updatedThumbnails)
+            Log.w("LauncherFreeze", "FREEZE RVHelper thumbnails updated")
             withContext(dispatcherProvider.main) {
                 ViewUtils.postFrameDrawn(taskView, onFinishRunnable)
             }

@@ -16,6 +16,7 @@
 
 package com.android.quickstep.recents.ui.mapper
 
+import android.util.Log
 import android.view.View.OnClickListener
 import com.android.launcher3.Flags.enableDesktopExplodedView
 import com.android.launcher3.R
@@ -31,6 +32,8 @@ import com.android.quickstep.task.thumbnail.TaskThumbnailUiState.SnapshotSplash
 import com.android.quickstep.task.thumbnail.TaskThumbnailUiState.Uninitialized
 
 object TaskUiStateMapper {
+
+    private const val FREEZE_TAG = "LauncherFreeze"
 
     /**
      * Converts a [TaskData] object into a [TaskHeaderUiState] for display in the UI.
@@ -76,9 +79,27 @@ object TaskUiStateMapper {
      */
     fun toTaskThumbnailUiState(taskData: TaskData?): TaskThumbnailUiState =
         when {
-            taskData !is TaskData.Data -> Uninitialized
+            taskData !is TaskData.Data -> {
+                Log.w(
+                    FREEZE_TAG,
+                    "FREEZE thumb UNINIT: taskData=${taskData?.javaClass?.simpleName}" +
+                        " taskId=${taskData?.taskId}",
+                )
+                Uninitialized
+            }
+
             taskData.isLiveTile -> LiveTile
-            isBackgroundOnly(taskData) -> BackgroundOnly(taskData.backgroundColor)
+            isBackgroundOnly(taskData) -> {
+                val thumbnailData = taskData.thumbnailData
+                if (thumbnailData != null && thumbnailData.thumbnail == null) {
+                    Log.w(
+                        FREEZE_TAG,
+                        "FREEZE thumb BackgroundOnly empty-bitmap: taskId=${taskData.taskId}",
+                    )
+                }
+                BackgroundOnly(taskData.backgroundColor)
+            }
+
             isSnapshotSplash(taskData) ->
                 SnapshotSplash(
                     Snapshot(
@@ -89,11 +110,20 @@ object TaskUiStateMapper {
                     taskData.icon,
                 )
 
-            else -> Uninitialized
+            else -> {
+                Log.w(
+                    FREEZE_TAG,
+                    "FREEZE thumb UNINIT else: taskId=${taskData.taskId}" +
+                        " thumbData=${taskData.thumbnailData} isLocked=${taskData.isLocked}",
+                )
+                Uninitialized
+            }
         }
 
+    // Align with AOSP's TaskUiStateMapper: a missing bitmap (including an empty ThumbnailData
+    // returned when the system has no snapshot) is background-only, not Uninitialized.
     private fun isBackgroundOnly(taskData: TaskData.Data) =
-        taskData.isLocked || taskData.thumbnailData == null
+        taskData.isLocked || taskData.thumbnailData?.thumbnail == null
 
     private fun isSnapshotSplash(taskData: TaskData.Data) =
         taskData.thumbnailData?.thumbnail != null && !taskData.isLocked

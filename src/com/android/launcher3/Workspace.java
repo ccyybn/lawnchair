@@ -1808,6 +1808,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     }
 
     private void onStartStateTransition() {
+        Log.w("LauncherFreeze", "FREEZE ws START");
         mIsSwitchingState = true;
         mTransitionProgress = 0;
 
@@ -1815,6 +1816,7 @@ public class Workspace<T extends View & PageIndicator> extends PagedView<T>
     }
 
     private void onEndStateTransition() {
+        Log.w("LauncherFreeze", "FREEZE ws END progress=" + mTransitionProgress);
         mIsSwitchingState = false;
         mForceDrawAdjacentPages = false;
         mTransitionProgress = 1;

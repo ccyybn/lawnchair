@@ -2150,24 +2150,37 @@ public class Launcher extends StatefulActivity<LauncherState>
 
     @Override
     public RunnableList startActivitySafely(View v, Intent intent, ItemInfo item) {
+        Log.w("LauncherFreeze", "FREEZE startActivitySafely: resumed=" + hasBeenResumed()
+                + " started=" + isStarted() + " focus=" + hasWindowFocus()
+                + " topResumed=" + isTopResumedActivity() + " item=" + item);
         if (!hasBeenResumed()) {
-            RunnableList result = new RunnableList();
-            // Workaround an issue where the WM launch animation is clobbered when finishing the
-            // recents animation into launcher. Defer launching the activity until Launcher is
-            // next resumed.
-            addEventCallback(EVENT_RESUMED, () -> {
-                RunnableList actualResult = startActivitySafely(v, intent, item);
-                if (actualResult != null) {
-                    actualResult.add(result::executeAllAndDestroy);
-                } else {
-                    result.executeAllAndDestroy();
+            if (isStarted() && (hasWindowFocus() || isTopResumedActivity())) {
+                // The window is visible and interactive, but the internal resumed flag was
+                // cleared (e.g. by a failed recents transition). Recover it instead of deferring
+                // the launch until an onResume that may never arrive.
+                Log.w("LauncherFreeze", "FREEZE startActivitySafely RECOVER: visible and focused");
+                setResumedFromVisibleState();
+            } else {
+                Log.w("LauncherFreeze", "FREEZE startActivitySafely DEFER: !hasBeenResumed");
+                RunnableList result = new RunnableList();
+                // Workaround an issue where the WM launch animation is clobbered when finishing
+                // the recents animation into launcher. Defer launching the activity until
+                // Launcher is next resumed.
+                addEventCallback(EVENT_RESUMED, () -> {
+                    Log.w("LauncherFreeze", "FREEZE startActivitySafely REPLAY after resume");
+                    RunnableList actualResult = startActivitySafely(v, intent, item);
+                    if (actualResult != null) {
+                        actualResult.add(result::executeAllAndDestroy);
+                    } else {
+                        result.executeAllAndDestroy();
+                    }
+                });
+                if (mOnDeferredActivityLaunchCallback != null) {
+                    mOnDeferredActivityLaunchCallback.run();
+                    mOnDeferredActivityLaunchCallback = null;
                 }
-            });
-            if (mOnDeferredActivityLaunchCallback != null) {
-                mOnDeferredActivityLaunchCallback.run();
-                mOnDeferredActivityLaunchCallback = null;
+                return result;
             }
-            return result;
         }
 
         RunnableList result = super.startActivitySafely(v, intent, item);

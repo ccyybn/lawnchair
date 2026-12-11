@@ -2952,7 +2952,8 @@ public abstract class RecentsView<
         return getRunningTaskView() instanceof DesktopTaskView;
     }
 
-    private boolean isGestureActive() {
+    /** Returns whether a swipe-up recents gesture is currently active. */
+    public boolean isGestureActive() {
         return mActiveGestureGroupedTaskInfo != null;
     }
 
@@ -6018,6 +6019,13 @@ public abstract class RecentsView<
             @Nullable Runnable onFinishComplete) {
         Log.d(TAG, "finishRecentsAnimation - mRecentsAnimationController: "
                 + mRecentsAnimationController);
+        if (mActiveGestureGroupedTaskInfo != null) {
+            // Temporary diagnostic: identify who finishes the recents animation while a swipe
+            // gesture is still active. This is what leaves the launcher gesture state stuck.
+            Log.w("LauncherFreeze", "FREEZE RecentsView.finishRecentsAnimation DURING GESTURE:"
+                    + " toRecents=" + toRecents + " shouldPip=" + shouldPip
+                    + " controller=" + (mRecentsAnimationController != null), new Exception());
+        }
         // TODO(b/197232424#comment#10) Move this back into onRecentsAnimationComplete(). Maybe?
         cleanupRemoteTargets();
 

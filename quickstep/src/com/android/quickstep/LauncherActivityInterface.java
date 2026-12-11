@@ -200,7 +200,12 @@ public final class LauncherActivityInterface extends
         if (launcher == null) {
             return null;
         }
-        if (launcher.isStarted() && (isInLiveTileMode() || launcher.hasBeenResumed())) {
+        // A failed recents transition can clear the internal resumed flag while the launcher
+        // window is still visible and focused. Treat it as visible so commands (for example the
+        // recents button) switch to overview in-process instead of starting a recents transition
+        // from the home task, which WM Shell rejects.
+        if (launcher.isStarted() && (isInLiveTileMode() || launcher.hasBeenResumed()
+                || launcher.hasWindowFocus())) {
             return launcher;
         }
         if (isInMinusOne()) {

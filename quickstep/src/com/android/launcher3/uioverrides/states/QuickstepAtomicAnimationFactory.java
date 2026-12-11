@@ -15,6 +15,8 @@
  */
 package com.android.launcher3.uioverrides.states;
 
+import android.util.Log;
+
 import static android.view.View.VISIBLE;
 
 import static com.android.app.animation.Interpolators.ACCELERATE;
@@ -97,8 +99,17 @@ public class QuickstepAtomicAnimationFactory extends
         RecentsView overview = mContainer.getOverviewPanel();
         boolean isPinnedTaskbar = DisplayController.isPinnedTaskbar(mContainer);
         if ((fromState == OVERVIEW || fromState == OVERVIEW_SPLIT_SELECT) && toState == NORMAL) {
-            overview.switchToScreenshot(() ->
-                    overview.finishRecentsAnimation(true /* toRecents */, null));
+            if (!overview.isGestureActive()) {
+                overview.switchToScreenshot(() ->
+                        overview.finishRecentsAnimation(true /* toRecents */, null));
+            } else {
+                // The active swipe gesture owns the recents animation and will finish it when
+                // the gesture ends. Finishing it here clears the animation targets and leaves
+                // the gesture without an end animation.
+                Log.w("LauncherFreeze",
+                        "FREEZE QuickstepAtomicAnimationFactory skip finish: gesture active,"
+                                + " from=" + fromState + " to=" + toState);
+            }
 
             if (fromState == OVERVIEW_SPLIT_SELECT) {
                 config.setInterpolator(ANIM_OVERVIEW_SPLIT_SELECT_FLOATING_TASK_TRANSLATE_OFFSCREEN,

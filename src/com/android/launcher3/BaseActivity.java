@@ -389,6 +389,8 @@ public abstract class BaseActivity extends Activity implements ActivityContext,
      * Sets the activity to appear as paused.
      */
     public void setPaused() {
+        Log.w("LauncherFreeze", "FREEZE setPaused: started=" + isStarted()
+                + " focus=" + hasWindowFocus() + " resumed=" + hasBeenResumed());
         removeActivityFlags(ACTIVITY_STATE_RESUMED | ACTIVITY_STATE_DEFERRED_RESUMED);
     }
 
@@ -396,7 +398,23 @@ public abstract class BaseActivity extends Activity implements ActivityContext,
      * Sets the activity to appear as resumed.
      */
     public void setResumed() {
+        Log.w("LauncherFreeze", "FREEZE setResumed: started=" + isStarted()
+                + " focus=" + hasWindowFocus());
         addActivityFlags(ACTIVITY_STATE_RESUMED | ACTIVITY_STATE_USER_ACTIVE);
+    }
+
+    /**
+     * Recovers the resumed state when the activity window is visible and focused, but the
+     * internal resumed flag was cleared (e.g. by a failed recents transition). Runs any pending
+     * {@link #EVENT_RESUMED} callbacks, just like a real {@link #onResume()} would.
+     */
+    public void setResumedFromVisibleState() {
+        if (hasBeenResumed()) {
+            return;
+        }
+        Log.w("LauncherFreeze", "FREEZE setResumedFromVisibleState");
+        setResumed();
+        mEventCallbacks[EVENT_RESUMED].executeAllAndClear();
     }
 
     public boolean isUserActive() {

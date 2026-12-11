@@ -141,6 +141,8 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
         // previously-requested recents animation. Otherwise, clean up mShouldIgnoreMotionEvents.
         // NOTE: this can lead to misleading logs
         mShouldIgnoreMotionEvents = mRecentsAnimationStartPending;
+        Log.w("LauncherFreeze", "FREEZE TAM notifyNewGestureStart: startPending="
+                + mRecentsAnimationStartPending + " ignore=" + mShouldIgnoreMotionEvents);
     }
 
     /**
@@ -189,6 +191,7 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
         mLauncherDestroyCallbackSet = false;
         final Runnable recentsAnimationStartTimeoutCallback = () -> {
             if (!mRecentsAnimationStartPending) return;
+            Log.w("LauncherFreeze", "FREEZE TAM start TIMEOUT");
             mRecentsAnimationStartPending = false;
             Log.wtf(TAG, "Recents animation start has been pending for over "
                     + RECENTS_ANIMATION_START_TIMEOUT_MS + "ms");
@@ -199,6 +202,8 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
             @Override
             public void onRecentsAnimationStart(RecentsAnimationController controller,
                     RecentsAnimationTargets targets, @Nullable TransitionInfo transitionInfo) {
+                Log.w("LauncherFreeze", "FREEZE TAM onRecentsAnimationStart: pending="
+                        + mRecentsAnimationStartPending);
                 if (mRecentsAnimationStartPending) {
                     if (Utilities.ATLEAST_S) ActiveGestureProtoLogProxy.logStartRecentsAnimationCallback(
                             "onRecentsAnimationStart");
@@ -246,6 +251,11 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
 
             @Override
             public void onRecentsAnimationCanceled(HashMap<Integer, ThumbnailData> thumbnailDatas) {
+                Log.w("LauncherFreeze", "FREEZE TAM onRecentsAnimationCanceled: pending="
+                        + mRecentsAnimationStartPending);
+                thumbnailDatas.forEach((taskId, data) -> Log.w("LauncherFreeze",
+                        "FREEZE TAM cancel thumb task=" + taskId + " data=" + (data != null)
+                                + " bitmap=" + (data != null && data.getThumbnail() != null)));
                 if (mRecentsAnimationStartPending) {
                     if (Utilities.ATLEAST_S) ActiveGestureProtoLogProxy.logStartRecentsAnimationCallback(
                             "onRecentsAnimationCanceled");
@@ -258,6 +268,8 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
 
             @Override
             public void onRecentsAnimationFinished(RecentsAnimationController controller) {
+                Log.w("LauncherFreeze", "FREEZE TAM onRecentsAnimationFinished: pending="
+                        + mRecentsAnimationStartPending);
                 if (mRecentsAnimationStartPending) {
                     if (Utilities.ATLEAST_S) ActiveGestureProtoLogProxy.logStartRecentsAnimationCallback(
                             "onRecentsAnimationFinished");
@@ -379,6 +391,8 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
         }
         if (Utilities.ATLEAST_S) ActiveGestureProtoLogProxy.logSettingRecentsAnimationStartPending(
                 mRecentsAnimationStartPending);
+        Log.w("LauncherFreeze", "FREEZE TAM startRecentsAnimation: pending="
+                + mRecentsAnimationStartPending + " running=" + isRecentsAnimationRunning());
         gestureState.setState(STATE_RECENTS_ANIMATION_INITIALIZED);
         return mCallbacks;
     }
@@ -488,6 +502,8 @@ public class TaskAnimationManager implements RecentsAnimationCallbacks.RecentsAn
             boolean forceFinish,
             @Nullable Runnable forceFinishCb,
             @Nullable RecentsAnimationController controller) {
+        Log.w("LauncherFreeze", "FREEZE TAM finishRunningRecentsAnimation: toHome=" + toHome
+                + " force=" + forceFinish + " controller=" + (controller != null));
         if (controller != null) {
             if (Utilities.ATLEAST_S) ActiveGestureProtoLogProxy.logFinishRunningRecentsAnimation(toHome);
             if (forceFinish) {

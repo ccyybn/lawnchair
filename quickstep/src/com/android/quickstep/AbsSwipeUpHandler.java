@@ -576,8 +576,16 @@ public abstract class AbsSwipeUpHandler<
             HashMap<Integer, ThumbnailData> snapshots =
                     mGestureState.consumeRecentsAnimationCanceledSnapshot();
             if (snapshots != null) {
+                snapshots.forEach((taskId, data) -> Log.w("LauncherFreeze",
+                        "FREEZE ASH cancel snapshot task=" + taskId
+                                + " data=" + (data != null)
+                                + " bitmap=" + (data != null && data.getThumbnail() != null)));
+                Log.w("LauncherFreeze", "FREEZE ASH cancel apply snapshots size="
+                        + snapshots.size());
                 mRecentsView.switchToScreenshot(snapshots, () -> {});
                 mRecentsView.onRecentsAnimationComplete();
+            } else {
+                Log.w("LauncherFreeze", "FREEZE ASH cancel but snapshots=null");
             }
         });
 
@@ -972,6 +980,7 @@ public abstract class AbsSwipeUpHandler<
     public void onRecentsAnimationStart(RecentsAnimationController controller,
             RecentsAnimationTargets targets, @Nullable TransitionInfo transitionInfo) {
         super.onRecentsAnimationStart(controller, targets, transitionInfo);
+        logFreezeState("onRecentsAnimationStart");
         boolean forDesktop;
         if (DesktopModeStatus.enableMultipleDesktops(mContext)) {
             GroupedTaskInfo groupedTaskInfo;
@@ -1044,6 +1053,7 @@ public abstract class AbsSwipeUpHandler<
 
     @Override
     public void onRecentsAnimationCanceled(HashMap<Integer, ThumbnailData> thumbnailDatas) {
+        logFreezeState("onRecentsAnimationCanceled");
         if (Utilities.ATLEAST_S) ActiveGestureProtoLogProxy.logAbsSwipeUpHandlerOnRecentsAnimationCanceled();
         mContextInitListener.unregister("AbsSwipeUpHandler.onRecentsAnimationCanceled");
         mStateCallback.setStateOnUiThread(STATE_GESTURE_CANCELLED | STATE_HANDLER_INVALIDATED);
@@ -1057,6 +1067,7 @@ public abstract class AbsSwipeUpHandler<
 
     @UiThread
     public void onGestureStarted(boolean isLikelyToStartNewTask) {
+        logFreezeState("onGestureStarted");
         mContainerInterface.closeOverlay();
         TaskUtils.closeSystemWindowsAsync(CLOSE_SYSTEM_WINDOWS_REASON_RECENTS);
 
@@ -1128,6 +1139,10 @@ public abstract class AbsSwipeUpHandler<
      */
     @UiThread
     public void onGestureCancelled() {
+        logFreezeState("onGestureCancelled");
+        if (mStateCallback.hasStates(STATE_HANDLER_INVALIDATED)) {
+            return;
+        }
         updateDisplacement(0);
         mStateCallback.setStateOnUiThread(STATE_GESTURE_COMPLETED);
         handleNormalGestureEnd(
@@ -1146,6 +1161,10 @@ public abstract class AbsSwipeUpHandler<
     @UiThread
     public void onGestureEnded(
             float endVelocityPxPerMs, PointF velocityPxPerMs, boolean horizontalTouchSlopPassed) {
+        logFreezeState("onGestureEnded");
+        if (mStateCallback.hasStates(STATE_HANDLER_INVALIDATED)) {
+            return;
+        }
         float flingThreshold = mContext.getResources()
                 .getDimension(R.dimen.quickstep_fling_threshold_speed);
         boolean isFling = mGestureStarted && !mIsMotionPaused
@@ -2218,8 +2237,43 @@ public abstract class AbsSwipeUpHandler<
         mGestureState.getContainerInterface().setOnDeferredActivityLaunchCallback(null);
     }
 
+    private void logFreezeState(String where) {
+        Log.w(
+                "LauncherFreeze",
+                "FREEZE ASH "
+                        + where
+                        + " gestureStarted="
+                        + mGestureStarted
+                        + " endTarget="
+                        + mGestureState.getEndTarget()
+                        + " launcherPresent="
+                        + mStateCallback.hasStates(STATE_LAUNCHER_PRESENT)
+                        + " launcherDrawn="
+                        + mStateCallback.hasStates(STATE_LAUNCHER_DRAWN)
+                        + " appController="
+                        + mStateCallback.hasStates(STATE_APP_CONTROLLER_RECEIVED)
+                        + " recentsStarted="
+                        + mStateCallback.hasStates(STATE_RECENTS_ANIMATION_STARTED)
+                        + " recentsCanceled="
+                        + mStateCallback.hasStates(STATE_RECENTS_ANIMATION_CANCELED)
+                        + " gestureCompleted="
+                        + mStateCallback.hasStates(STATE_GESTURE_COMPLETED)
+                        + " screenshot="
+                        + mStateCallback.hasStates(STATE_SCREENSHOT_CAPTURED)
+                        + " scaledHome="
+                        + mStateCallback.hasStates(STATE_SCALED_CONTROLLER_HOME)
+                        + " currentTaskFinished="
+                        + mStateCallback.hasStates(STATE_CURRENT_TASK_FINISHED)
+                        + " invalidated="
+                        + mStateCallback.hasStates(STATE_HANDLER_INVALIDATED));
+    }
+
     private void resetStateForAnimationCancel() {
+        logFreezeState("resetStateForAnimationCancel");
         boolean wasVisible = mWasLauncherAlreadyVisible || mGestureStarted;
+        Log.w("LauncherFreeze", "FREEZE ASH resetStateForAnimationCancel: wasVisible="
+                + wasVisible + " containerResumed=" + mContainerInterface.isResumed()
+                + " containerStarted=" + mContainerInterface.isStarted());
         mContainerInterface.onTransitionCancelled(wasVisible, mGestureState.getEndTarget());
 
         // Leave the pending invisible flag, as it may be used by wallpaper open animation.
@@ -2298,6 +2352,7 @@ public abstract class AbsSwipeUpHandler<
     }
 
     private void finishCurrentTransitionToHome() {
+        logFreezeState("finishCurrentTransitionToHome");
         if (!hasTargets() || mRecentsAnimationController == null) {
             // If there are no targets or the animation not started, then there is nothing to finish
             mStateCallback.setStateOnUiThread(STATE_CURRENT_TASK_FINISHED);
@@ -2535,10 +2590,22 @@ public abstract class AbsSwipeUpHandler<
 
     @Override
     public void onRecentsAnimationFinished(@NonNull RecentsAnimationController controller) {
+        logFreezeState("onRecentsAnimationFinished");
+        boolean gestureCompleted = mStateCallback.hasStates(STATE_GESTURE_COMPLETED);
+        boolean alreadyInvalidated = mStateCallback.hasStates(STATE_HANDLER_INVALIDATED);
         mRecentsAnimationController = null;
         mRecentsAnimationTargets = null;
         if (mRecentsView != null) {
             mRecentsView.setRecentsAnimationTargets(null, null);
+        }
+        if (!gestureCompleted && !alreadyInvalidated) {
+            // The recents animation can finish before the gesture does (for example when a task
+            // appears right after starting the animation). The gesture-end animation is queued on
+            // runOnRecentsAnimationAndLauncherBound(), which requires targets that were just
+            // cleared, so it would never run and the launcher would stay mid-gesture (workspace
+            // hidden, wallpaper blur stuck). Treat the early finish as a cancel to reset the UI.
+            Log.w("LauncherFreeze", "FREEZE ASH onRecentsAnimationFinished EARLY -> cancel");
+            onRecentsAnimationCanceled(new HashMap<>());
         }
     }
 

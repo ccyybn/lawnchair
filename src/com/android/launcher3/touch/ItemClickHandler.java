@@ -98,10 +98,22 @@ public class ItemClickHandler {
     private static void onClick(View v) {
         // Make sure that rogue clicks don't get through while allapps is launching, or after the
         // view has detached (it's possible for this to happen if the view is removed mid touch).
-        if (v.getWindowToken() == null) return;
+        if (v.getWindowToken() == null) {
+            Log.w("LauncherFreeze", "FREEZE click DROP: windowToken=null");
+            return;
+        }
 
         Launcher launcher = Launcher.getLauncher(v.getContext());
-        if (!launcher.getWorkspace().isFinishedSwitchingState()) return;
+        Log.w("LauncherFreeze", "FREEZE click: resumed=" + launcher.hasBeenResumed()
+                + " finishedSwitching=" + launcher.getWorkspace().isFinishedSwitchingState()
+                + " state=" + launcher.getStateManager().getState()
+                + " inTransition=" + launcher.getStateManager().isInTransition()
+                + " tag=" + (v.getTag() == null ? "null" : v.getTag().getClass().getSimpleName()));
+        if (!launcher.getWorkspace().isFinishedSwitchingState()) {
+            Log.w("LauncherFreeze", "FREEZE click DROP: !finishedSwitching");
+            return;
+        }
+        Log.w("LauncherFreeze", "FREEZE click PASS");
 
         Object tag = v.getTag();
         if (tag instanceof WorkspaceItemInfo) {

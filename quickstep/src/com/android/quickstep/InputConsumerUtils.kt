@@ -16,6 +16,7 @@
 package com.android.quickstep
 
 import android.content.Context
+import android.util.Log
 import android.view.MotionEvent
 import androidx.annotation.VisibleForTesting
 import com.android.launcher3.Utilities
@@ -558,6 +559,21 @@ object InputConsumerUtils {
                 !previousGestureState.isRecentsAnimationRunning &&
                 !DesktopState.fromContext(context).shouldShowHomeBehindDesktop
 
+        // A failed recents transition can leave the launcher visible and interactive while its
+        // internal resumed flag is cleared. Starting a recents animation from the home task in
+        // that state is rejected by WM Shell (restoreTransientOrder on a non-organized
+        // container), so treat the started home container as resumed and keep the gesture in the
+        // launcher instead.
+        val homeTaskWithStartedLauncher =
+            overviewComponentObserver.isHomeAndOverviewSame &&
+                runningTask != null &&
+                runningTask.isHomeTask &&
+                containerInterface.isStarted() &&
+                !containerInterface.isLauncherOverlayShowing &&
+                !deviceState.isGestureBlockedTask(runningTask) &&
+                !previousGestureState.isRecentsAnimationRunning &&
+                !DesktopState.fromContext(context).shouldShowHomeBehindDesktop
+
         // If a task fragment within Launcher is resumed
         val launcherChildActivityResumed =
             runningTask != null &&
@@ -592,8 +608,16 @@ object InputConsumerUtils {
         } else if (
             previousGestureAnimatedToLauncher ||
                 launcherResumedThroughShellTransition ||
+                homeTaskWithStartedLauncher ||
                 forceOverviewInputConsumer
         ) {
+            if (homeTaskWithStartedLauncher && !launcherResumedThroughShellTransition) {
+                Log.w(
+                    "LauncherFreeze",
+                    "FREEZE input: home task is top but launcher is not resumed; " +
+                        "keeping gesture in launcher",
+                )
+            }
             createOverviewInputConsumer<S, T>(
                 userUnlocked,
                 taskAnimationManager,
@@ -611,6 +635,8 @@ object InputConsumerUtils {
                             else "%spredictive back animation is still in progress")
                         else if (launcherResumedThroughShellTransition)
                             "%slauncher resumed through a shell transition"
+                        else if (homeTaskWithStartedLauncher)
+                            "%shome task is top and launcher is started"
                         else "%sforceOverviewInputConsumer == true",
                         SUBSTRING_PREFIX,
                     )
